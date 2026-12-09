@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { authenticateRequest, signToken } from '../lib/auth.js';
+import { ensureDemoUserSeeded } from '../lib/demoSeed.js';
 import { AppError } from '../lib/errors.js';
 import type { ApiRequest, ApiResponse } from '../lib/http.js';
 import { prisma } from '../lib/prisma.js';
@@ -183,4 +184,10 @@ export async function handleProfile(req: ApiRequest, res: ApiResponse): Promise<
     return;
   }
 }
+
+export async function handleDemoSeed(_req: ApiRequest, res: ApiResponse): Promise<void> {
+  const result = await ensureDemoUserSeeded();
+  res.status(200).json({ ok: true, ...result });
+}
+
 

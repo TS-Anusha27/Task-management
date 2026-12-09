@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { handleLogin, handleProfile, handleRegister } from './handlers/auth.js';
+import { handleDemoSeed, handleLogin, handleProfile, handleRegister } from './handlers/auth.js';
 import { handleHealth } from './handlers/health.js';
 import {
   handleTaskItem,
@@ -31,6 +31,7 @@ export function createApp() {
 
   app.all('/api/auth/register', adapt(['POST'], handleRegister));
   app.all('/api/auth/login', adapt(['POST'], handleLogin));
+  app.all('/api/auth/demo-seed', adapt(['POST'], handleDemoSeed));
   app.all('/api/auth/profile', adapt(['GET', 'PATCH'], handleProfile));
 
   app.all('/api/tasks/stats', adapt(['GET'], handleTaskStats));

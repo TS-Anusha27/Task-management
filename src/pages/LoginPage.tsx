@@ -11,6 +11,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { authApi } from '../lib/api';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -44,6 +45,7 @@ export function LoginPage() {
     setPassword('DemoPass123!');
     setIsSubmitting(true);
     try {
+      await authApi.ensureDemoAccount();
       await login('alex@cadence.app', 'DemoPass123!');
       navigate(from, { replace: true });
     } catch (err) {

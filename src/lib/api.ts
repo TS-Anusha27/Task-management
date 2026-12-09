@@ -49,10 +49,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      'Unable to reach the server. Please check your internet connection and try again.',
+      0
+    );
+  }
 
   const text = await response.text();
   let data: any = null;
@@ -63,7 +71,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    const message = data?.error || `Request failed with status ${response.status}`;
+    const fallbackMsg =
+      response.status >= 500
+        ? `Server error (HTTP ${response.status}). Check your database configuration or Vercel logs.`
+        : `Request failed with status ${response.status}.`;
+    const message = data?.error || fallbackMsg;
     if (response.status === 401 && token) {
       window.dispatchEvent(new CustomEvent('cadence:unauthorized'));
     }
@@ -84,6 +96,11 @@ export const authApi = {
     return request<{ token: string; user: User }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+  ensureDemoAccount() {
+    return request<{ ok: boolean; seeded: boolean }>('/api/auth/demo-seed', {
+      method: 'POST',
     });
   },
   getProfile() {

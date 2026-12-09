@@ -4,6 +4,7 @@ import request from 'supertest';
 import { createApp } from '../server/app.js';
 import { prisma } from '../server/lib/prisma.js';
 import healthHandler from '../api/health.js';
+import demoSeedHandler from '../api/auth/demo-seed.js';
 import loginHandler from '../api/auth/login.js';
 import tasksHandler from '../api/tasks/index.js';
 import taskItemHandler from '../api/tasks/[id].js';
@@ -302,5 +303,13 @@ test('Vercel serverless handlers execute login, tasks, status, stats, and delete
     delRes as any
   );
   assert.equal(delRes.statusCode, 200);
+
+  const seedRes = createMockVercelRes();
+  await demoSeedHandler(
+    { method: 'POST', headers: {}, query: {} } as any,
+    seedRes as any
+  );
+  assert.equal(seedRes.statusCode, 200);
+  assert.equal(seedRes.body.ok, true);
 });
 

@@ -67,42 +67,77 @@ export function sendError(res: ApiResponse, err: unknown): void {
     return;
   }
 
-  if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    console.error('[Prisma Known Error]', err.code, err.message);
-    if (err.code === 'P2002') {
-      res.status(409).json({ error: 'A record with this value already exists.' });
+  const errName = err instanceof Error ? err.name : '';
+  const errCode = (err as { code?: string } | null)?.code;
+  const errMsg = err instanceof Error ? err.message : '';
+
+  if (
+    err instanceof Prisma.PrismaClientKnownRequestError ||
+    errName === 'PrismaClientKnownRequestError'
+  ) {
+    console.error('[Prisma Known Error]', errCode, errMsg);
+    if (errCode === 'P2002') {
+      res.status(409).json({ error: 'An account or record with this value already exists.' });
       return;
     }
-    if (err.code === 'P2021' || err.code === 'P2022') {
+    if (errCode === 'P2021' || errCode === 'P2022') {
       res.status(503).json({
         error:
-          'Database schema is not initialized. Run prisma migrate deploy against your DATABASE_URL.',
+          'Database tables are not initialized. Run prisma migrate deploy against your production DATABASE_URL.',
       });
       return;
     }
-    if (err.code === 'P1001' || err.code === 'P1000' || err.code === 'P1003') {
+    if (
+      errCode === 'P1000' ||
+      errCode === 'P1001' ||
+      errCode === 'P1002' ||
+      errCode === 'P1003' ||
+      errCode === 'P1011' ||
+      errCode === 'P1013' ||
+      errCode === 'P1017' ||
+      errCode === 'P2024'
+    ) {
       res.status(503).json({
         error:
-          'Unable to reach the database server. Check DATABASE_URL in Vercel environment variables.',
+          'Database connection unavailable. Please verify DATABASE_URL and SSL/pooling configuration.',
       });
       return;
     }
   }
 
-  if (err instanceof Prisma.PrismaClientInitializationError) {
-    console.error('[Prisma Init Error]', err.message);
+  if (
+    err instanceof Prisma.PrismaClientInitializationError ||
+    errName === 'PrismaClientInitializationError'
+  ) {
+    console.error('[Prisma Init Error]', errMsg);
     const missingUrl = !process.env.DATABASE_URL && !process.env.SQLITE_DATABASE_URL;
     res.status(503).json({
       error: missingUrl
         ? 'DATABASE_URL is not configured in Vercel environment variables.'
-        : 'Database initialization failed. Check DATABASE_URL and Prisma engine configuration.',
+        : 'Unable to connect to the database. Verify DATABASE_URL and Prisma engine configuration.',
+    });
+    return;
+  }
+
+  if (
+    err instanceof Prisma.PrismaClientUnknownRequestError ||
+    err instanceof Prisma.PrismaClientRustPanicError ||
+    errName === 'PrismaClientUnknownRequestError' ||
+    errName === 'PrismaClientRustPanicError'
+  ) {
+    console.error('[Prisma Runtime Error]', errMsg);
+    const poolerHint = errMsg.toLowerCase().includes('prepared statement');
+    res.status(503).json({
+      error: poolerHint
+        ? 'Database connection pooler requires ?pgbouncer=true in DATABASE_URL.'
+        : 'Database service is temporarily unavailable. Check Vercel Function Logs for details.',
     });
     return;
   }
 
   console.error('[API Error]', err);
   res.status(500).json({
-    error: 'An unexpected server error occurred.',
+    error: 'An unexpected server error occurred. Please check server logs.',
   });
 }
 
