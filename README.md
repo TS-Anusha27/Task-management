@@ -1,27 +1,8 @@
 # Cadence — Full-Stack Task Management Application
 
-Cadence is a modern, full-stack Task Management & Productivity web application built with **React, TypeScript, Tailwind CSS, Express.js, Prisma ORM (SQLite), JWT Authentication, and Socket.IO**.
+Cadence is a single-deployment full-stack Task Management & Productivity application built with **React, TypeScript, Tailwind CSS, Vite, Prisma ORM (PostgreSQL), JWT Authentication, and Vercel Serverless Functions**.
 
-## Features
-
-- **Secure Authentication & Authorization**:
-  - User registration and login with `bcryptjs` password hashing and JWT bearer tokens.
-  - Protected dashboard routes and strict backend ownership checks (`403 Forbidden` on cross-user task access).
-  - Profile management (update display name & password).
-- **Dynamic Dashboard**:
-  - Personalized greeting, real-time KPI cards (Total, Completed, Pending, Overdue), 7-day task velocity chart, completion progress gauge, priority breakdown, upcoming deadlines, and recent activity.
-  - All metrics are computed directly from SQLite records via Prisma.
-- **Complete Task CRUD**:
-  - Create, inspect, edit, and delete tasks (with confirmation dialog) including title, description, category/project, priority (`LOW`, `MEDIUM`, `HIGH`), status (`TODO`, `IN_PROGRESS`, `COMPLETED`), optional start date, due date, and tags.
-  - List view & Card view, instant search, multi-filter (status, priority, category, overdue), and sorting (due date, created date, priority).
-- **Interactive Kanban Board**:
-  - Drag-and-drop columns (`To Do`, `In Progress`, `Completed`) powered by `@dnd-kit/core`, plus quick status selectors for mobile/keyboard accessibility.
-- **Calendar Overview & Deadline Reminders**:
-  - Monthly calendar grid showing tasks on due dates with an interactive day agenda and top-bar 48h/overdue deadline notifications.
-- **Real-Time Updates**:
-  - Authenticated Socket.IO rooms (`user:<id>`) broadcast `task:created`, `task:updated`, `task:status_changed`, and `task:deleted` events live, with automatic polling fallback if the socket disconnects.
-- **Light & Dark Mode + Responsive UI**:
-  - Deep navy sidebar & slate/lavender accents with seamless light/dark switching and mobile drawer navigation.
+Everything—frontend SPA and `/api/*` backend—lives in one repository and deploys to **one Vercel project** and **one URL**.
 
 ---
 
@@ -29,126 +10,123 @@ Cadence is a modern, full-stack Task Management & Productivity web application b
 
 ```text
 .
-├── package.json                 # Root workspace scripts (dev, build, seed, test)
-├── README.md
-├── backend/
-│   ├── .env.example
-│   ├── package.json
-│   ├── prisma/
-│   │   ├── schema.prisma        # SQLite User & Task models
-│   │   └── seed.ts              # Demo account & sample tasks seeder
-│   ├── src/
-│   │   ├── app.ts               # Express app factory
-│   │   ├── index.ts             # HTTP + Socket.IO server entrypoint
-│   │   ├── config/env.ts
-│   │   ├── lib/prisma.ts
-│   │   ├── lib/socket.ts        # Authenticated Socket.IO room manager
-│   │   ├── middleware/
-│   │   │   ├── auth.ts          # JWT verification middleware
-│   │   │   └── errorHandler.ts
-│   │   ├── routes/
-│   │   │   ├── auth.ts          # Register, login, profile endpoints
-│   │   │   └── tasks.ts         # Task CRUD, status, and stats endpoints
-│   │   └── utils/taskSerializer.ts
-│   └── tests/
-│       └── api.test.ts          # Integration tests (auth, CRUD, isolation, stats)
-└── frontend/
-    ├── .env.example
-    ├── package.json
-    ├── vite.config.ts
-    └── src/
-        ├── App.tsx
-        ├── context/             # AuthContext, TasksContext, TaskUiContext, ThemeContext
-        ├── lib/                 # REST API client, Socket.IO client, formatters
-        ├── components/          # Layout, TaskFormModal, TaskDetailDrawer, CommandSearch, UI badges
-        └── pages/               # Dashboard, Tasks, Kanban, Calendar, Profile, Login, Register
+├── api/                         # Vercel Serverless Functions (/api/*)
+│   ├── health.ts                # GET /api/health
+│   ├── auth/
+│   │   ├── login.ts             # POST /api/auth/login
+│   │   ├── register.ts          # POST /api/auth/register
+│   │   └── profile.ts           # GET, PATCH /api/auth/profile
+│   └── tasks/
+│       ├── index.ts             # GET, POST /api/tasks
+│       ├── stats.ts             # GET /api/tasks/stats
+│       ├── [id].ts              # GET, PUT, PATCH, DELETE /api/tasks/:id
+│       └── [id]/
+│           └── status.ts        # PATCH /api/tasks/:id/status
+├── server/                      # Shared backend handlers & local Express dev server
+│   ├── app.ts                   # Express app factory (local dev & integration tests)
+│   ├── dev.ts                   # Local dev server (http://localhost:4000)
+│   ├── config/env.ts
+│   ├── handlers/                # Shared auth, health, and task handlers
+│   ├── lib/                     # Prisma singleton, JWT auth, HTTP/error adapter
+│   └── utils/taskSerializer.ts
+├── src/                         # Frontend React + TypeScript + Tailwind CSS
+│   ├── App.tsx
+│   ├── main.tsx
+│   ├── context/                 # AuthContext, TasksContext (auto-sync), TaskUiContext, ThemeContext
+│   ├── lib/                     # Same-origin /api/* client & date/badge formatters
+│   ├── components/              # Layout, TaskFormModal, TaskDetailDrawer, CommandSearch, UI badges
+│   └── pages/                   # Dashboard, Tasks, Kanban, Calendar, Profile, Login, Register
+├── prisma/
+│   ├── schema.prisma            # PostgreSQL schema (User & Task)
+│   ├── schema.sqlite.prisma     # Local SQLite fallback schema for offline local dev
+│   ├── migrations/              # PostgreSQL Prisma migrations
+│   ├── seed.ts                  # Demo user & sample tasks seeder
+│   └── migrate-sqlite-to-pg.ts  # Migrates existing local dev.db data to PostgreSQL
+├── tests/
+│   └── api.test.ts              # Integration tests for Express app & Vercel handlers
+├── index.html
+├── vite.config.ts
+├── vercel.json                  # Single-project Vercel build, functions & SPA rewrites
+├── package.json
+└── .env.example
 ```
 
 ---
 
-## Prerequisites
+## Environment Variables
 
-- **Node.js** `>= 20` (tested on `v24.13.1`)
-- **npm** `>= 10`
+Copy `.env.example` to `.env` for local development, and configure the same variables in **Vercel Project Settings -> Environment Variables**:
+
+| Variable | Required | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string (Neon, Supabase, or Vercel Postgres) |
+| `JWT_SECRET` | Yes | Long random secret key used to sign/verify JWT bearer tokens |
+| `JWT_EXPIRES_IN` | Optional | Token lifetime (default: `7d`) |
+| `PORT` | Local only | Local Express dev API port (default: `4000`, proxied by Vite) |
 
 ---
 
-## Local Setup & Installation
+## Database Setup & Migration (PostgreSQL)
 
-1. **Configure environment variables:**
-   Copy the example files if you wish to customize ports or secrets (pre-configured defaults are ready for local dev):
-   ```bash
-   cp backend/.env.example backend/.env
-   cp frontend/.env.example frontend/.env
+1. Provision a hosted PostgreSQL database (for example **Neon**, **Supabase**, or **Vercel Postgres**) and copy its connection string into `.env`:
+   ```env
+   DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/cadence?sslmode=require"
+   JWT_SECRET="your-64-character-random-secret"
    ```
-
-2. **Install dependencies:**
+2. Generate Prisma Client and apply migrations:
    ```bash
-   npm install
-   npm --prefix backend install
-   npm --prefix frontend install
+   npx prisma generate
+   npx prisma migrate deploy
    ```
-
-3. **Initialize the SQLite database & Prisma client:**
-   ```bash
-   npm run prisma:generate
-   npm run prisma:migrate
-   ```
-
-4. **Seed optional demo data (recommended for instant exploration):**
+3. *(Optional)* Seed the demo account (`alex@cadence.app` / `DemoPass123!`):
    ```bash
    npm run seed
    ```
+4. *(Optional — Preserve Existing Local SQLite Data)* If you previously created users/tasks in `prisma/dev.db`, copy them into your hosted PostgreSQL database without losing records:
+   ```bash
+   npm run db:migrate-sqlite
+   ```
 
-   **Demo Account Credentials:**
-   - **Email:** `alex@cadence.app`
-   - **Password:** `DemoPass123!`
+---
 
-5. **Run both backend and frontend in development mode:**
+## Local Development
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+2. **Start both local API (`:4000`) and Vite frontend (`:5173`):**
    ```bash
    npm run dev
    ```
-   - Frontend: `http://localhost:5173`
-   - Backend API & Socket.IO: `http://localhost:4000`
+   - Open `http://localhost:5173`.
+   - Frontend calls same-origin `/api/*`, which Vite proxies to `http://localhost:4000`.
+3. **Run type-checking, build, and tests:**
+   ```bash
+   npm run typecheck
+   npm run build
+   npm test
+   ```
 
 ---
 
-## Available Scripts
+## Single-Project Vercel Deployment
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start backend (`:4000`) and frontend (`:5173`) concurrently |
-| `npm run build` | Type-check and compile both backend and frontend |
-| `npm run prisma:generate` | Generate Prisma Client |
-| `npm run prisma:migrate` | Push Prisma schema to SQLite (`backend/prisma/dev.db`) |
-| `npm run seed` | Seed the demo user and sample tasks |
-| `npm test` | Run backend API integration tests |
-
----
-
-## REST API Endpoints
-
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Public | API health check |
-| `POST` | `/api/auth/register` | Public | Register a new user |
-| `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT |
-| `GET` | `/api/auth/profile` | Bearer | Get authenticated user profile |
-| `PATCH` | `/api/auth/profile` | Bearer | Update display name or password |
-| `GET` | `/api/tasks` | Bearer | List user tasks (filter, search, sort) |
-| `GET` | `/api/tasks/stats` | Bearer | Compute live dashboard statistics |
-| `GET` | `/api/tasks/:id` | Bearer | Get single owned task |
-| `POST` | `/api/tasks` | Bearer | Create a new task |
-| `PUT` / `PATCH` | `/api/tasks/:id` | Bearer | Update an owned task |
-| `PATCH` | `/api/tasks/:id/status` | Bearer | Update task status & board position |
-| `DELETE` | `/api/tasks/:id` | Bearer | Delete an owned task |
+1. Push this repository to GitHub.
+2. In **Vercel**, click **Add New -> Project** and import your GitHub repository (if you had two old Vercel projects for frontend and backend, remove or pause them).
+3. Use these **Project Settings** (already matched by `vercel.json`):
+   - **Root Directory:** `.` (repository root)
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run vercel-build`
+   - **Output Directory:** `dist`
+4. Add `DATABASE_URL` and `JWT_SECRET` in **Settings -> Environment Variables** for Production (and Preview if desired).
+5. Click **Deploy**. Your frontend and all `/api/*` serverless routes are now live under one URL (e.g. `https://your-cadence-app.vercel.app`).
 
 ---
 
-## Real-Time Updates Architecture
+## Serverless Live Sync Architecture
 
-- When authenticated, the frontend opens a Socket.IO connection to the backend passing the JWT in `auth.token`.
-- The backend verifies the JWT and places the socket into a user-scoped room (`user:<userId>`).
-- Any task mutation emits `task:created`, `task:updated`, `task:status_changed`, or `task:deleted` exclusively to that user's room.
-- **Fallback:** If a WebSocket connection cannot be established or temporarily drops, the client automatically switches to a `Sync` polling fallback every 20 seconds and updates state immediately from REST responses.
-
+Persistent WebSockets/Socket.IO servers are incompatible with Vercel Serverless Functions. Cadence uses **database-backed auto-sync** in `src/context/TasksContext.tsx`:
+- Immediate local + server state synchronization on every task mutation.
+- Automatic background refresh every **15 seconds** while the browser tab is active.
+- Instant refresh whenever the tab regains focus (`focus` / `visibilitychange`) or network connectivity returns (`online`).
