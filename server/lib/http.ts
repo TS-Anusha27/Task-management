@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
 import { AppError } from './errors.js';
 
@@ -66,6 +67,39 @@ export function sendError(res: ApiResponse, err: unknown): void {
     return;
   }
 
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    console.error('[Prisma Known Error]', err.code, err.message);
+    if (err.code === 'P2002') {
+      res.status(409).json({ error: 'A record with this value already exists.' });
+      return;
+    }
+    if (err.code === 'P2021' || err.code === 'P2022') {
+      res.status(503).json({
+        error:
+          'Database schema is not initialized. Run prisma migrate deploy against your DATABASE_URL.',
+      });
+      return;
+    }
+    if (err.code === 'P1001' || err.code === 'P1000' || err.code === 'P1003') {
+      res.status(503).json({
+        error:
+          'Unable to reach the database server. Check DATABASE_URL in Vercel environment variables.',
+      });
+      return;
+    }
+  }
+
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error('[Prisma Init Error]', err.message);
+    const missingUrl = !process.env.DATABASE_URL && !process.env.SQLITE_DATABASE_URL;
+    res.status(503).json({
+      error: missingUrl
+        ? 'DATABASE_URL is not configured in Vercel environment variables.'
+        : 'Database initialization failed. Check DATABASE_URL and Prisma engine configuration.',
+    });
+    return;
+  }
+
   console.error('[API Error]', err);
   res.status(500).json({
     error: 'An unexpected server error occurred.',
@@ -101,4 +135,3 @@ export async function runHandler(
     sendError(res, err);
   }
 }
-

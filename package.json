@@ -5,11 +5,12 @@
   "type": "module",
   "description": "Cadence — Single-Deployment Full-Stack Task Management Application",
   "scripts": {
+    "postinstall": "prisma generate",
     "dev": "concurrently -n API,WEB -c cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "tsx watch server/dev.ts",
     "dev:web": "vite",
     "build": "prisma generate && tsc -b tsconfig.app.json && vite build",
-    "vercel-build": "prisma generate && tsc -b tsconfig.app.json && vite build",
+    "vercel-build": "node scripts/vercel-build.mjs",
     "typecheck": "tsc -b tsconfig.app.json && tsc -p tsconfig.server.json --noEmit",
     "preview": "vite preview",
     "prisma:generate": "prisma generate",

@@ -61,6 +61,8 @@ test('Health check responds with ok on Express and Vercel handler', async () => 
   const res = await request(app).get('/api/health');
   assert.equal(res.status, 200);
   assert.equal(res.body.status, 'ok');
+  assert.equal(res.body.database, 'connected');
+  assert.equal(res.body.schemaReady, true);
 
   const vRes = createMockVercelRes();
   await healthHandler(
@@ -69,6 +71,7 @@ test('Health check responds with ok on Express and Vercel handler', async () => 
   );
   assert.equal(vRes.statusCode, 200);
   assert.equal(vRes.body.status, 'ok');
+  assert.equal(vRes.body.database, 'connected');
 });
 
 test('Auth registration, duplicate check, login, and protected profile', async () => {
