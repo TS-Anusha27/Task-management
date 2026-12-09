@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build outputs
+dist/
+backend/dist/
+frontend/dist/
+*.tsbuildinfo
+
+# Environment variables (keep .env.example committed)
+.env
+backend/.env
+frontend/.env
+*.local
+
+# Local SQLite database
+backend/prisma/dev.db
+backend/prisma/dev.db-journal
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
